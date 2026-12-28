@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>常模 / NORM — 常模维持局观测终端</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <div class="brand"><span class="brand-mark">▣</span> 常模维持局 <span class="brand-en">BUREAU OF THE NORM</span></div>
+    <div class="topstats">
+      <span>班次 <b id="stat-shift">01</b></span>
+      <span>观测员 <b>D-17</b></span>
+      <span class="lamp"><i id="onlamp"></i> 在岗</span>
+      <span>误裁 <b id="stat-mis">0</b></span>
+      <span>静默区 <b id="stat-silent">0</b></span>
+      <button id="btn-reset" class="ghost-btn">重开</button>
+    </div>
+  </header>
+
+  <!-- ============ 监控台 ============ -->
+  <section id="monitor-view" class="view">
+    <div class="monitor-layout">
+
+      <aside class="thumb-col">
+        <div class="col-title">锚点网 <span id="thumb-count">09 / 10 在线</span></div>
+        <div id="thumbs"></div>
+        <div class="col-note" id="col-note">C-10 / 待授权<br><span>无需确认</span></div>
+      </aside>
+
+      <main class="monitor-main">
+        <div id="screen-wrap">
+          <canvas id="screen" width="960" height="540"></canvas>
+          <div id="mark-layer"></div>
+          <div id="screen-corner">C-01 / 前厅</div>
+          <div id="signal-badge">● 信号</div>
+        </div>
+
+        <div id="frame-bar">
+          <div class="frame-left">
+            <button id="btn-prev" class="ctl">◀ 前帧</button>
+            <span class="frame-read">帧 <b id="frame-num">01</b> / 24</span>
+            <button id="btn-next" class="ctl">后帧 ▶</button>
+          </div>
+          <div class="frame-right">
+            <button id="btn-overlay" class="ctl">叠影比对：关</button>
+            <button id="btn-clearmark" class="ctl">清除框选</button>
+            <button id="btn-read" class="ctl hidden">[ 读取 ]</button>
+          </div>
+        </div>
+        <div id="hint-line">规程 2.4：视角帧数固定为 24；异常可仅存于单帧。拖拽主屏框选异常区域。</div>
+        <div id="dive-row" class="hidden">
+          <span id="dive-note">视差通道已开启</span>
+          <button id="btn-dive" class="action-btn">下潜至报告坐标</button>
+        </div>
+        <div id="room-strip">
+          <div class="rs-text" id="room-strip-text">中央监控厅 / 零号层<br>在岗灯：亮　　工位：1　　在册：1<br>C-10 / 待授权　　规程 1.1：无需确认</div>
+        </div>
+      </main>
+
+      <aside class="side-panel">
+        <div class="tabs">
+          <button class="tab active" data-tab="report">报告终端</button>
+          <button class="tab" data-tab="review">复核台</button>
+          <button class="tab" data-tab="handbook">规程手册</button>
+          <button class="tab" data-tab="archive">档案库</button>
+          <button class="tab" data-tab="broadcast">广播日志</button>
+        </div>
+
+        <div id="tab-report" class="tabpane">
+          <div class="pane-head">异常报告 / FORM-3</div>
+          <div class="form-row"><label>视角编号</label><select id="f-view"></select></div>
+          <div class="form-row"><label>帧号</label><select id="f-frame"></select></div>
+          <div class="form-row"><label>类别</label><select id="f-cat"></select></div>
+          <div class="form-row"><label>对象</label><select id="f-obj"></select></div>
+          <div class="form-row"><label>处置词</label><select id="f-disp"></select></div>
+          <div class="form-row"><label>附件帧<small>可选</small></label><select id="f-attach"></select></div>
+          <div id="mark-state">定位：未框选</div>
+          <button id="btn-submit" class="action-btn wide">提交至复核台</button>
+          <div class="pane-foot">1.1 终止日期由复核台填写，观测员不得预填。</div>
+        </div>
+
+        <div id="tab-review" class="tabpane hidden">
+          <div class="pane-head">复核台回执</div>
+          <div id="review-paper" class="paper"><div class="paper-empty">暂无回执</div></div>
+        </div>
+
+        <div id="tab-handbook" class="tabpane hidden">
+          <div class="pane-head">规程手册 / 摘录</div>
+          <div class="hb-note">本手册为摘录。提示一律以条号给出，不解释谜题；条号所指即当前异常之适用规程。</div>
+          <div id="hb-tip" class="hb-tip"></div>
+          <div id="handbook-list"></div>
+        </div>
+
+        <div id="tab-archive" class="tabpane hidden">
+          <div class="pane-head">历史帧与已提交报告</div>
+          <div id="archive-list" class="archive-list"></div>
+          <div id="archive-detail" class="paper small"></div>
+        </div>
+
+        <div id="tab-broadcast" class="tabpane hidden">
+          <div class="pane-head">广播日志 <span id="bc-count">0</span></div>
+          <div id="broadcast-list" class="bc-list"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ 现场：一个场景，点哪里哪里有线索 ============ -->
+  <section id="scene-view" class="view hidden">
+    <div id="scene-stage">
+      <img id="scene-bg" src="assets/scene_lobby.jpg" alt="">
+      <div id="scene-vignette"></div>
+      <svg id="scene-overlay" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg>
+      <div id="residue-ghost" class="hidden"></div>
+      <div id="manifest" class="hidden"></div>
+      <div id="hotspot-layer"></div>
+    </div>
+    <div id="scene-top">
+      <span>视差通道出口：<b id="scene-coord">C-01 / 帧 07</b>　<span id="scene-state">异常已固化 / 待校准</span></span>
+      <button id="btn-backmonitor" class="action-btn">返回监控台</button>
+    </div>
+    <div id="echo-panel" class="hidden">
+      <div class="echo-head"><span id="echo-title">现场回显屏</span><button id="echo-close">关闭 ✕</button></div>
+      <canvas id="echo-screen" width="480" height="270"></canvas>
+      <div class="echo-ctl">
+        <button id="echo-prev">◀ 前帧</button>
+        <span>帧 <b id="echo-frame">01</b> / 24</span>
+        <button id="echo-next">后帧 ▶</button>
+        <button id="echo-overlay">叠影比对：关</button>
+        <button id="echo-read">[ 读取 ]</button>
+      </div>
+      <div id="echo-msg"></div>
+      <div class="echo-rule">规程 8.1：现场回显屏可调阅本视角监控帧，只在现场内使用，不构成返回监控台。</div>
+    </div>
+
+    <div id="scene-side">
+      <div id="clue-card" class="hidden"></div>
+      <div class="scene-box">
+        <div class="pane-head">线索栏 <span id="clue-count">0</span></div>
+        <div id="clue-list"></div>
+        <div class="pair-row">
+          <button id="btn-pair" class="action-btn" disabled>选两条线索做对照</button>
+          <div id="pair-msg"></div>
+        </div>
+      </div>
+      <div class="scene-box">
+        <div class="pane-head">锚点校准盘</div>
+        <div id="calib-state">参见规程 4.1 / 3.9</div>
+        <div id="calib-inputs" class="hidden">
+          <div class="calib-label">7 位校验码</div>
+          <div id="dial"></div>
+          <button id="btn-calib" class="action-btn">校验</button>
+          <div id="calib-msg"></div>
+          <div id="seal-row" class="hidden">
+            <div class="calib-label">封条号 / 参见规程 3.1</div>
+            <input id="seal-input" maxlength="2" placeholder="00">
+            <button id="btn-seal" class="action-btn">贴封条</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="scene-bottom">检视场景中的物件 → 登记线索 → 对照推得条目 → 校准锚点 → 异常消除后返回监控台。提示一律以规程条号给出。</div>
+  </section>
+
+  <!-- ============ 遮罩层 ============ -->
+  <div id="boot" class="overlay">
+    <div class="boot-card">
+      <div class="boot-title">常模维持局 · 观测员入职确认</div>
+      <div class="boot-sub">BUREAU OF THE NORM / INTAKE CONFIRMATION</div>
+      <div class="boot-form">
+        <div><label>编号</label><span>D-17</span></div>
+        <div><label>在岗状态</label><span>在岗</span></div>
+        <div><label>终止日期</label><span class="blink">＿</span></div>
+      </div>
+      <div class="boot-rule">规程 1.1：终止日期由复核台填写，观测员不得预填。</div>
+      <div class="boot-broadcast">广播：第 01 班次。巡视开始。</div>
+      <button id="btn-boot" class="action-btn wide">确认在岗</button>
+      <div id="boot-save" class="boot-save hidden">检测到未结班次档案。<button id="btn-loadsave">载入存档</button>／<button id="btn-fresh">重新入职</button></div>
+    </div>
+  </div>
+
+  <div id="dive" class="overlay hidden">
+    <div class="dive-card">
+      <div>视差通道 · 投递中</div>
+      <div id="dive-coord">C-01 / 帧 07</div>
+      <div class="dive-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+
+  <div id="closing" class="overlay hidden">
+    <div class="closing-card paper">
+      <div id="closing-text"></div>
+      <button id="btn-closing" class="action-btn">返回监控台</button>
+    </div>
+  </div>
+
+  <div id="ending" class="overlay hidden">
+    <div class="ending-card">
+      <div class="ending-head">BUREAU OF THE NORM / FINAL RECEIPT</div>
+      <div class="ending-code" id="ending-code"></div>
+      <div id="ending-text" class="paper"></div>
+      <div class="ending-btns">
+        <button id="btn-ending-log" class="action-btn">查看广播日志</button>
+        <button id="btn-ending-restart" class="action-btn">重新入职</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="log"></div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/state.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/overlay.js"></script>
+<script src="js/monitors.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/puzzles.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
